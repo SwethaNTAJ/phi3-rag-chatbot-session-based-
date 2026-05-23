@@ -1,140 +1,223 @@
-🚀 Project Overview
+Section 1: Context (Brief)
+Project Title
 
-This project is a Retrieval-Augmented Generation (RAG) chatbot that allows users to upload PDF documents and ask intelligent questions based on the content.
+RAG-based PDF Question Answering Assistant using FastAPI, ChromaDB, Ollama and Phi-3 Mini
 
-It combines:
+One Paragraph Description
 
-FastAPI backend for APIs
-ChromaDB vector database for semantic search
-HuggingFace embeddings for text representation
-Phi-3 Mini (Ollama) as the local LLM for response generation
-Streamlit UI for user interaction
-Session-based memory system for multi-user chat history
+I developed an end-to-end Retrieval-Augmented Generation (RAG) application that allows users to upload PDF documents and ask natural language questions about their content. The system extracts text from PDFs, splits the content into semantic chunks, generates embeddings using Sentence Transformers, stores them in ChromaDB, retrieves relevant chunks using vector similarity search, and generates answers using the Phi-3 Mini LLM running locally through Ollama. The application supports multi-user chat sessions through session-based memory and provides an interactive interface using Streamlit.
 
-The system retrieves relevant document chunks and uses an LLM to generate context-aware answers, making it useful for document Q&A, research assistants, and knowledge retrieval systems.
+Primary Technical Constraints
+Limited hardware resources since the application runs locally.
+Small open-source LLMs such as TinyLlama produced hallucinations and inaccurate responses.
+Need for low-latency retrieval and answer generation.
+Maintaining conversation context across multiple user sessions.
+Ensuring answers are grounded in uploaded documents rather than model knowledge.
+Section 2: Technical Implementation
+Architecture Diagram
+                User
+                  |
+                  v
+          Streamlit Frontend
+                  |
+                  v
+             FastAPI API
+                  |
+       ---------------------
+       |                   |
+       v                   v
 
-🧠 Architecture Diagram
-🔷 System Flow
-                    ┌──────────────────────┐
-                    │      User UI         │
-                    │     (Streamlit)      │
-                    └─────────┬────────────┘
-                              │
-                              ▼
-                    ┌──────────────────────┐
-                    │     FastAPI Server   │
-                    │  (Backend APIs)      │
-                    └─────────┬────────────┘
-                              │
-        ┌─────────────────────┼─────────────────────┐
-        │                     │                     │
-        ▼                     ▼                     ▼
-┌──────────────┐   ┌──────────────────┐   ┌─────────────────┐
-│ PDF Loader   │   │ Embedding Model  │   │ Memory Module   │
-│ (PyPDF)      │   │ (MiniLM)         │   │ (Session-based) │
-└──────┬───────┘   └────────┬─────────┘   └────────┬────────┘
-       │                    │                      │
-       ▼                    ▼                      │
-┌──────────────────────────────────────┐           │
-│        ChromaDB Vector Store         │           │
-│   (Stores document embeddings)       │           │
-└──────────────────┬───────────────────┘           │
-                   │                               │
-                   ▼                               │
-        ┌────────────────────────────┐             │
-        │   Retriever (Top-K Docs)   │             │
-        └────────────┬───────────────┘             │
-                     ▼                             │
-           ┌──────────────────────┐               │
-           │  Phi-3 Mini (Ollama) │◄──────────────┘
-           │  Response Generator   │
-           └──────────────────────┘
-                     │
-                     ▼
-           ┌──────────────────────┐
-           │ Final Answer Output   │
-           └──────────────────────┘
-Explanation  
+ PDF Upload          Ask Question
+       |                   |
+       v                   |
+ PDF Loader               |
+       |                   |
+       v                   |
+ Text Splitter            |
+       |                   |
+       v                   |
+ Embeddings Model         |
+(all-MiniLM-L6-v2)        |
+       |                   |
+       v                   |
+    ChromaDB <-------------
+       |
+       v
+ Similarity Search
+       |
+       v
+ Retrieved Chunks
+       |
+       v
+ Phi-3 Mini (Ollama)
+       |
+       v
+ Generated Answer
+       |
+       v
+  Session Memory
+       |
+       v
+    Response
+2-Sentence Explanation
 
-The system first converts uploaded PDFs into vector embeddings stored in ChromaDB.
-When a user asks a question, relevant chunks are retrieved and passed to Phi-3 Mini along with chat history to generate context-aware responses.
+The system follows a Retrieval-Augmented Generation architecture where document content is first converted into vector embeddings and stored inside ChromaDB. When a user asks a question, relevant chunks are retrieved from the vector database and provided as context to Phi-3 Mini, which generates a grounded answer.
 
-  Tech Stack
-🔹 Backend
-FastAPI → API development
-Uvicorn → ASGI server
-🔹 AI / LLM Layer
-Ollama → Local LLM runtime
-Phi-3 Mini → Lightweight language model
-Transformers → Model utilities
-🔹 RAG Pipeline
-LangChain → Orchestration framework
-ChromaDB → Vector database
-Sentence-Transformers → Embeddings (all-MiniLM-L6-v2)
-🔹 Document Processing
-PyPDF → PDF parsing
-Python-Multipart → File upload handling
-🔹 Frontend
-Streamlit → Interactive UI
-  API Endpoints
-1.   Upload PDF
-Endpoint:
-POST /upload-pdf/
-Description:
+Code Walkthrough of One Critical Function
+retrieve_docs()
+def retrieve_docs(query):
 
-Uploads a PDF file, splits it into chunks, generates embeddings, and stores them in ChromaDB.
+    vector_store = Chroma(
+        persist_directory=DB_PATH,
+        embedding_function=embedding_model
+    )
 
-Request:
-form-data:
-file: PDF file
-Response:
-{
-  "message": "PDF uploaded successfully"
-}
-2.   Ask Question
-Endpoint:
-GET /ask/
-Parameters:
-query (string) → user question
-session_id (string, optional) → user session for memory
-Example:
-/ask/?query=What is machine learning?&session_id=user1
-Response:
-{
-  "session_id": "user1",
-  "query": "What is machine learning?",
-  "answer": "Machine learning is ...",
-  "sources": ["chunk1", "chunk2"],
-  "chat_history": [...]
-}
-3.   Home
-Endpoint:
-GET /
-Response:
-{
-  "message": "RAG API Running"
-}
-🎯 Key Features
-📄 PDF-based knowledge assistant
-🧠 Semantic search using embeddings
-💬 Context-aware LLM responses (Phi-3 Mini)
-🧾 Source chunk tracking
-👥 Multi-user session memory
-⚡ FastAPI backend with modular design
-🎨 Streamlit UI for easy interaction
+    retriever = vector_store.as_retriever(
+        search_kwargs={"k": 5}
+    )
 
+    results = retriever.invoke(query)
 
-Conclusion:
-“I built a project called a Session-Based RAG Chatbot using Phi-3 Mini. The goal of this system is to allow users to upload PDF documents and ask natural language questions based on the document content.
+    return results
+Explanation
 
-At a high level, this is a Retrieval-Augmented Generation system. When a user uploads a PDF, the document is first split into smaller chunks. These chunks are then converted into embeddings using a HuggingFace sentence transformer model. After that, the embeddings are stored in a ChromaDB vector database, which enables semantic search over the document.
+This function performs semantic retrieval.
 
-When the user asks a question, the system performs a similarity search in ChromaDB to retrieve the most relevant chunks. These retrieved chunks are then passed as context to a local language model, Phi-3 Mini running via Ollama, which generates a final answer based on both the query and retrieved context.
+Step 1:
+Loads the ChromaDB vector store.
 
-One key enhancement I added is a session-based memory system, where each user has a separate chat history. This allows the chatbot to maintain context across multiple questions within the same session, making the conversation more natural and intelligent.
+Step 2:
+Converts the query into embeddings using the same embedding model.
 
-The backend is built using FastAPI, which exposes endpoints for PDF upload and question answering. For the frontend, I used Streamlit to create a simple interactive interface where users can upload documents and chat with the system.
+Step 3:
+Performs vector similarity search.
 
-From a design perspective, the system is modular—separating document processing, embedding generation, retrieval, and response generation. This makes it easy to scale or replace components like the LLM or vector database in the future.
+Step 4:
+Returns the top 5 most relevant chunks.
 
-Overall, this project helped me understand real-world RAG pipelines, vector databases, and how to integrate local LLMs into production-style applications without relying on external APIs.”
+These chunks are later provided to the LLM as context.
+
+Data Flow for One Key Operation
+User asks a question
+User Question
+      |
+      v
+FastAPI Endpoint
+      |
+      v
+Retrieve Top-K Chunks
+      |
+      v
+Build Context
+      |
+      v
+Load Previous Chat Memory
+      |
+      v
+Create Prompt
+      |
+      v
+Phi-3 Mini (Ollama)
+      |
+      v
+Generate Answer
+      |
+      v
+Store in Memory
+      |
+      v
+Return Answer + Sources
+Section 3: Technical Decisions (Core)
+Decision 1: ChromaDB instead of FAISS
+Why?
+
+ChromaDB provides persistent storage and metadata support out of the box.
+
+Trade-off
+
+Pros:
+
+Easy setup
+Persistent storage
+LangChain integration
+
+Cons:
+
+Slower than FAISS for very large datasets
+Interview Answer
+
+"I selected ChromaDB because it provides persistence and easy integration with LangChain. Although FAISS offers faster retrieval for very large datasets, ChromaDB was more suitable for rapid development and local deployment."
+
+Decision 2: Phi-3 Mini instead of TinyLlama
+Why?
+
+TinyLlama produced incomplete and hallucinated answers.
+
+Phi-3 Mini provided:
+
+Better reasoning
+Better instruction following
+Higher answer quality
+Trade-off
+
+Pros:
+
+Better accuracy
+Better context understanding
+
+Cons:
+
+Slightly higher inference time
+More RAM usage
+Interview Answer
+
+"Initially I used TinyLlama, but answer quality was inconsistent. After testing multiple local models, Phi-3 Mini produced significantly better grounded responses, so I migrated to Phi-3 Mini despite the small increase in resource usage."
+
+Scaling Bottleneck
+Problem
+
+Every user query performs:
+
+Load Chroma
+Retrieve Documents
+Call LLM
+Generate Answer
+
+As documents grow, retrieval latency increases.
+
+Mitigation Strategy
+Current
+
+Top-K retrieval:
+
+search_kwargs={"k":5}
+
+reduces unnecessary context.
+
+Future Improvements
+Redis caching
+Hybrid search
+Rerankers
+Async processing
+Distributed vector database
+Interview Answer
+
+"The primary bottleneck is retrieval and LLM inference latency as the document corpus grows. To address this, I limited retrieval to Top-K chunks and would further improve scalability using caching, reranking, and distributed vector storage."
+
+Section 4: Learning & Iteration
+One Technical Mistake
+Mistake
+
+Initially I used TinyLlama expecting acceptable answer quality.
+
+Problem
+
+The model often hallucinated and generated incomplete responses.
+
+What I Learned
+
+Model selection is extremely important in RAG systems. Even with good retrieval, weak LLMs can significantly reduce answer quality.
+
+Interview Answer
+
+"My biggest learning was realizing that retrieval quality alone is not enough. The language model must also be capable of understanding and synthesizing retrieved context effectively."
